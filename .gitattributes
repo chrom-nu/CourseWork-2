@@ -1,3 +1,5 @@
 # Mark large generated/data files as linguist-generated so GitHub collapses them in PR diffs
 ml/data/unlabeled_manifest.csv linguist-generated=true
+ml/data/unlabeled_predictions.csv linguist-generated=true
+ml/reports/active_learning_top_100_candidates.csv linguist-generated=true
 mobile/pubspec.lock linguist-generated=true

@@ -56,6 +56,69 @@ class PlantDataset(Dataset):
         return img, target
 
 
+class CombinedPlantDataset(Dataset):
+    """
+    Combined dataset for Semi-Supervised Student training:
+    - Ground-truth labeled train images (600 images)
+    - Pseudo-labeled images filtered by confidence threshold tau from unlabeled_predictions.csv
+    """
+    def __init__(
+        self,
+        root_dir: str = os.path.join("ml", "data"),
+        pseudo_csv: str = os.path.join("ml", "data", "unlabeled_predictions.csv"),
+        threshold: float = 0.95,
+        max_pseudo_per_class: int = None,
+        img_size: int = 224,
+        transform=None,
+    ):
+        self.root_dir = root_dir
+        self.transform = transform or get_transforms("train", img_size=img_size)
+
+        # 1. Base ground-truth train samples
+        base_train_ds = PlantDataset(root_dir=root_dir, split="train", img_size=img_size, transform=self.transform)
+        self.labeled_samples = [(fpath, target) for fpath, target in base_train_ds.samples]
+
+        # 2. Pseudo-labeled samples
+        self.pseudo_samples = []
+        if pseudo_csv and os.path.exists(pseudo_csv):
+            import pandas as pd
+            df = pd.read_csv(pseudo_csv)
+            if "exclude" in df.columns:
+                df = df[df["exclude"] == 0]
+            df = df[df["confidence"] >= threshold]
+
+            if max_pseudo_per_class is not None:
+                df_h = df[df["pred_label"] == 0].sort_values(by="confidence", ascending=False).head(max_pseudo_per_class)
+                df_s = df[df["pred_label"] == 1].sort_values(by="confidence", ascending=False).head(max_pseudo_per_class)
+                df = pd.concat([df_h, df_s])
+
+            for _, row in df.iterrows():
+                fpath = row["path"]
+                if not os.path.isabs(fpath) and not os.path.exists(fpath):
+                    candidate = os.path.join(root_dir, "..", fpath)
+                    if os.path.exists(candidate):
+                        fpath = candidate
+                self.pseudo_samples.append((fpath, int(row["pred_label"])))
+
+        self.samples = self.labeled_samples + self.pseudo_samples
+
+        h_total = sum(1 for _, t in self.samples if t == 0)
+        s_total = sum(1 for _, t in self.samples if t == 1)
+        print(f"CombinedPlantDataset: {len(self.labeled_samples)} labeled + {len(self.pseudo_samples)} pseudo-labeled (threshold={threshold})")
+        print(f"Total train samples: {len(self.samples)} (Healthy: {h_total}, Sick: {s_total}, Ratio S:H = {s_total / h_total:.2f})")
+
+    def __len__(self):
+        return len(self.samples)
+
+    def __getitem__(self, idx):
+        path, target = self.samples[idx]
+        with Image.open(path) as img:
+            img = img.convert("RGB")
+        if self.transform is not None:
+            img = self.transform(img)
+        return img, target
+
+
 class UnlabeledPlantDataset(Dataset):
     """
     Dataset for unlabeled images.
@@ -92,14 +155,27 @@ def get_dataloader(
     batch_size: int = 32,
     num_workers: int = 2,
     img_size: int = 224,
-    shuffle: bool = None
+    shuffle: bool = None,
+    pseudo_csv: str = os.path.join("ml", "data", "unlabeled_predictions.csv"),
+    threshold: float = 0.95,
+    max_pseudo_per_class: int = None
 ):
     """
     Factory helper to create DataLoaders with appropriate worker and pin_memory settings.
+    Supports split='train', 'val', 'test', 'unlabeled', and 'combined'.
     """
     if split == "unlabeled":
         ds = UnlabeledPlantDataset(root_dir=root_dir, img_size=img_size)
         is_shuffle = False if shuffle is None else shuffle
+    elif split == "combined":
+        ds = CombinedPlantDataset(
+            root_dir=root_dir,
+            pseudo_csv=pseudo_csv,
+            threshold=threshold,
+            max_pseudo_per_class=max_pseudo_per_class,
+            img_size=img_size
+        )
+        is_shuffle = True if shuffle is None else shuffle
     else:
         ds = PlantDataset(root_dir=root_dir, split=split, img_size=img_size)
         is_shuffle = (split == "train") if shuffle is None else shuffle

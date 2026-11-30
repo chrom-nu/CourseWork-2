@@ -1,0 +1,14 @@
+{
+  "strategy": "Uncertainty Sampling (Maximum Entropy & Margin)",
+  "pool_size": 4999,
+  "selected_k": 100,
+  "mean_pool_entropy": 0.28248076404005795,
+  "mean_selected_entropy": 0.9983132874125882,
+  "min_selected_entropy": 0.9959033753671026,
+  "max_selected_entropy": 0.9999993950103379,
+  "mean_selected_margin": 0.04325659290000001,
+  "class_breakdown_predicted": {
+    "healthy": 53,
+    "sick": 47
+  }
+}

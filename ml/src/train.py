@@ -13,10 +13,16 @@ from torch.utils.tensorboard import SummaryWriter
 import torchvision.models as models
 from sklearn.metrics import f1_score, recall_score, precision_score, accuracy_score
 
-from dataset import get_dataloader, CLASS_TO_IDX
-
-# Set mpl / cache dir if needed
+# Set cache dirs
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 os.environ.setdefault("MPLCONFIGDIR", os.path.abspath(os.path.join(".tmp", "matplotlib")))
+os.environ.setdefault("TORCH_HOME", os.path.abspath(os.path.join(ROOT_DIR, ".cache", "torch")))
+
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
+from ml.src.dataset import get_dataloader, CLASS_TO_IDX
+
 try:
     sys.stdout.reconfigure(encoding='utf-8')
     sys.stderr.reconfigure(encoding='utf-8')
@@ -31,12 +37,12 @@ def set_seed(seed: int = 42):
     torch.backends.cudnn.deterministic = True
     torch.backends.cudnn.benchmark = False
 
-def get_model(arch: str = "resnet34", num_classes: int = 2):
+def get_model(arch: str = "resnet34", num_classes: int = 2, pretrained: bool = True):
     if arch == "resnet34":
-        weights = models.ResNet34_Weights.DEFAULT
+        weights = models.ResNet34_Weights.DEFAULT if pretrained else None
         model = models.resnet34(weights=weights)
     elif arch == "resnet50":
-        weights = models.ResNet50_Weights.DEFAULT
+        weights = models.ResNet50_Weights.DEFAULT if pretrained else None
         model = models.resnet50(weights=weights)
     else:
         raise ValueError(f"Unsupported architecture: {arch}")
@@ -105,9 +111,13 @@ def train(args):
         print(f"GPU: {torch.cuda.get_device_name(0)}")
 
     run_name = args.run_name
+    weight_tag = "weighted" if args.use_class_weights else "unweighted"
     if not run_name:
-        weight_tag = "weighted" if args.use_class_weights else "unweighted"
-        run_name = f"{args.arch}_{weight_tag}_seed{args.seed}"
+        if args.use_pseudo_labels:
+            thresh_str = f"thresh{int(args.threshold * 100)}"
+            run_name = f"student_{args.arch}_{thresh_str}_{weight_tag}_seed{args.seed}"
+        else:
+            run_name = f"{args.arch}_{weight_tag}_seed{args.seed}"
 
     run_dir = os.path.join("ml", "runs", run_name)
     os.makedirs(run_dir, exist_ok=True)
@@ -117,14 +127,34 @@ def train(args):
 
     print(f"\n--- Starting Training Run: {run_name} ---")
     print(f"Config: arch={args.arch}, epochs={args.epochs}, lr={args.lr}, batch_size={args.batch_size}, img_size={args.img_size}")
+    if args.use_pseudo_labels:
+        print(f"Pseudo-labeling: threshold={args.threshold}, csv={args.pseudo_csv}")
 
     # Data loaders
     data_dir = os.path.join("ml", "data")
-    train_loader = get_dataloader(data_dir, split="train", batch_size=args.batch_size, num_workers=args.num_workers, img_size=args.img_size)
+    if args.use_pseudo_labels:
+        train_loader = get_dataloader(
+            data_dir,
+            split="combined",
+            batch_size=args.batch_size,
+            num_workers=args.num_workers,
+            img_size=args.img_size,
+            pseudo_csv=args.pseudo_csv,
+            threshold=args.threshold,
+            max_pseudo_per_class=args.max_pseudo_per_class
+        )
+    else:
+        train_loader = get_dataloader(
+            data_dir,
+            split="train",
+            batch_size=args.batch_size,
+            num_workers=args.num_workers,
+            img_size=args.img_size
+        )
     val_loader = get_dataloader(data_dir, split="val", batch_size=args.batch_size, num_workers=args.num_workers, img_size=args.img_size)
 
     # Model
-    model = get_model(arch=args.arch, num_classes=2).to(device)
+    model = get_model(arch=args.arch, num_classes=2, pretrained=True).to(device)
 
     # Loss & Weights
     class_weights = None
@@ -147,6 +177,9 @@ def train(args):
         "img_size": args.img_size,
         "use_class_weights": args.use_class_weights,
         "class_weights": class_weights.tolist() if class_weights is not None else None,
+        "use_pseudo_labels": args.use_pseudo_labels,
+        "threshold": args.threshold if args.use_pseudo_labels else None,
+        "num_train_samples": len(train_loader.dataset),
         "device": str(device)
     }
     with open(os.path.join(run_dir, "config.json"), "w", encoding="utf-8") as f:
@@ -246,8 +279,13 @@ def train(args):
     print(f"Best Epoch: {best_epoch} with Val Macro F1: {best_val_macro_f1:.4f}")
     print(f"Artifacts saved in: {run_dir}")
 
+    # Evaluate best checkpoint on val
+    from ml.src.evaluate import evaluate_checkpoint
+    best_ckpt_path = os.path.join(run_dir, "best_model.pt")
+    evaluate_checkpoint(best_ckpt_path, split="val", output_dir=run_dir)
+
 def parse_args():
-    parser = argparse.ArgumentParser(description="Baseline Plant Disease Classifier Training")
+    parser = argparse.ArgumentParser(description="Plant Disease Classifier Training (Baseline & Student)")
     parser.add_argument("--arch", type=str, default="resnet34", choices=["resnet34", "resnet50"])
     parser.add_argument("--epochs", type=int, default=15)
     parser.add_argument("--batch-size", type=int, default=32)
@@ -257,6 +295,11 @@ def parse_args():
     parser.add_argument("--use-class-weights", action="store_true")
     parser.add_argument("--run-name", type=str, default="")
     parser.add_argument("--num-workers", type=int, default=2)
+    # Pseudo-labeling args
+    parser.add_argument("--use-pseudo-labels", action="store_true", help="Train Student model on combined dataset")
+    parser.add_argument("--pseudo-csv", type=str, default="ml/data/unlabeled_predictions.csv")
+    parser.add_argument("--threshold", type=float, default=0.95, help="Confidence threshold tau")
+    parser.add_argument("--max-pseudo-per-class", type=int, default=None, help="Optional cap per class")
     return parser.parse_args()
 
 if __name__ == "__main__":
