@@ -15,6 +15,7 @@ __pycache__/
 dataset-nix.zip
 ml/data/*
 !ml/data/*.csv
+ml/reports/dataset_report.*
 
 # Model Checkpoints, Weights & Run Logs
 ml/runs/
