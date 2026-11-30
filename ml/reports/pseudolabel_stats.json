@@ -1,0 +1,74 @@
+{
+  "0.5": {
+    "threshold": 0.5,
+    "retained": 4999,
+    "healthy": 1558,
+    "sick": 3441,
+    "ratio_sick_healthy": 2.2086007702182284,
+    "percent_of_pool": 100.0
+  },
+  "0.7": {
+    "threshold": 0.7,
+    "retained": 4532,
+    "healthy": 1331,
+    "sick": 3201,
+    "ratio_sick_healthy": 2.4049586776859506,
+    "percent_of_pool": 90.65813162632527
+  },
+  "0.8": {
+    "threshold": 0.8,
+    "retained": 4251,
+    "healthy": 1225,
+    "sick": 3026,
+    "ratio_sick_healthy": 2.470204081632653,
+    "percent_of_pool": 85.0370074014803
+  },
+  "0.85": {
+    "threshold": 0.85,
+    "retained": 4073,
+    "healthy": 1162,
+    "sick": 2911,
+    "ratio_sick_healthy": 2.5051635111876074,
+    "percent_of_pool": 81.47629525905181
+  },
+  "0.9": {
+    "threshold": 0.9,
+    "retained": 3799,
+    "healthy": 1055,
+    "sick": 2744,
+    "ratio_sick_healthy": 2.6009478672985784,
+    "percent_of_pool": 75.99519903980796
+  },
+  "0.92": {
+    "threshold": 0.92,
+    "retained": 3628,
+    "healthy": 999,
+    "sick": 2629,
+    "ratio_sick_healthy": 2.6316316316316315,
+    "percent_of_pool": 72.5745149029806
+  },
+  "0.95": {
+    "threshold": 0.95,
+    "retained": 3247,
+    "healthy": 864,
+    "sick": 2383,
+    "ratio_sick_healthy": 2.7581018518518516,
+    "percent_of_pool": 64.95299059811963
+  },
+  "0.98": {
+    "threshold": 0.98,
+    "retained": 2539,
+    "healthy": 687,
+    "sick": 1852,
+    "ratio_sick_healthy": 2.695778748180495,
+    "percent_of_pool": 50.790158031606325
+  },
+  "0.99": {
+    "threshold": 0.99,
+    "retained": 1989,
+    "healthy": 560,
+    "sick": 1429,
+    "ratio_sick_healthy": 2.5517857142857143,
+    "percent_of_pool": 39.7879575915183
+  }
+}
