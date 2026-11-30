@@ -179,7 +179,7 @@ def generate_gradcam_notes_and_grid():
 
     plt.tight_layout()
     grid_img_path = os.path.join("ml", "reports", "gradcam_grid_16.png")
-    plt.savefig(grid_img_path, dpi=200, bbox_inches="tight")
+    plt.savefig(grid_img_path, dpi=90, bbox_inches="tight")
     plt.close()
     print(f"Saved 16-sample Grad-CAM grid to {grid_img_path}")
 
