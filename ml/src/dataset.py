@@ -4,7 +4,6 @@ from PIL import Image
 import torch
 from torch.utils.data import Dataset, DataLoader
 from torchvision import transforms
-import matplotlib.pyplot as plt
 
 # Ensure workspace root is in sys.path
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -129,6 +128,8 @@ def save_augmentation_grid(output_path: str, data_dir: str = os.path.join("ml", 
     """
     Loads 16 train images after augmentations, denormalizes and saves a 4x4 visual grid.
     """
+    import matplotlib.pyplot as plt
+
     loader = get_dataloader(root_dir=data_dir, split="train", batch_size=16, shuffle=True, num_workers=0, img_size=img_size)
     images, labels = next(iter(loader))
 
